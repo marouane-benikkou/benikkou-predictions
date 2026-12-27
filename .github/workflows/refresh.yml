@@ -1,0 +1,41 @@
+name: refresh-data
+
+# Fetches the season from ESPN once a day and commits the new snapshot.
+# The site reads data/leagues.json from this repo, so a commit here is a refresh.
+
+on:
+  schedule:
+    - cron: "17 4 * * *"   # 04:17 UTC daily
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Fetch the season from ESPN
+        run: python3 build/fetch_data.py
+
+      - name: Run the walk-forward backtest
+        run: |
+          node build/check_model.mjs | tail -20
+
+      - name: Commit the new snapshot
+        run: |
+          git config user.name "benikkou-predictions-bot"
+          git config user.email "actions@users.noreply.github.com"
+          if git diff --quiet -- data/leagues.json; then
+            echo "no data change"
+          else
+            git add data/leagues.json
+            git commit -m "data: refresh $(date -u +%Y-%m-%d)"
+            git push
+          fi
