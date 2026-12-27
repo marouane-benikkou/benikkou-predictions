@@ -26,6 +26,7 @@ jobs:
 
       - name: Run the walk-forward backtest
         run: |
+          set -o pipefail
           node build/check_model.mjs | tail -20
 
       - name: Commit the new snapshot
